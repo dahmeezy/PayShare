@@ -21,7 +21,10 @@ export function approvedExpenseTotal(expenses) {
   }, 0);
 }
 
-export function budgetBreakdown(project, payouts = {}) {
+// Canonical, non-throwing breakdown shared by every caller. Money is integer cents.
+// `paid` counts worker allocations that have completed payout; paid work stays in
+// `allocated` so it is never counted twice.
+export function budgetTotals(project, payouts = {}) {
   const totalBudget = toCents(project.budget);
   const expenses = Array.isArray(project.expenses)
     ? approvedExpenseTotal(project.expenses)
@@ -31,10 +34,6 @@ export function budgetBreakdown(project, payouts = {}) {
   const allocated = project.workers.reduce((sum, worker) => sum + toCents(worker.allocation), 0);
   const paid = project.workers.reduce((sum, worker) =>
     sum + (payouts[worker.id]?.status === "paid" ? toCents(worker.allocation) : 0), 0);
-
-  if (workerPool < 0 || allocated > workerPool) {
-    throw new Error("Budget exceeded: expenses, compensation and allocations cannot exceed the budget");
-  }
   return {
     total_budget: totalBudget,
     expenses,
@@ -45,4 +44,12 @@ export function budgetBreakdown(project, payouts = {}) {
     pending: allocated - paid,
     unallocated: workerPool - allocated,
   };
+}
+
+export function budgetBreakdown(project, payouts = {}) {
+  const totals = budgetTotals(project, payouts);
+  if (totals.worker_pool < 0 || totals.allocated > totals.worker_pool) {
+    throw new Error("Budget exceeded: expenses, compensation and allocations cannot exceed the budget");
+  }
+  return totals;
 }

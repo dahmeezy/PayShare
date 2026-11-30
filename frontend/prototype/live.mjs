@@ -633,8 +633,18 @@ export function liveApplication({ screen, render, roleFor, roles, announce }) {
       }, true);
       if (["c19", "mc07"].includes(route) && /send (?:task )?to|create task/.test(label)) return run(async () => {
         if (!base) throw new Error("Choose a project first.");
+        // Client-side mirror of the server check. The server still validates;
+        // this only avoids a round trip and explains exactly what to fix.
+        const allocation = cents(value("Agreed payment (USDC)"));
+        if (!Number.isSafeInteger(allocation) || allocation < 1) throw new Error("Enter a payment of at least 0.01 USDC.");
+        const totals = project?.totals || {};
+        const available = Number(totals.available ?? totals.unallocated ?? 0) || 0;
+        if (allocation > available) {
+          throw new Error("Payment exceeds available funds. " + ((allocation - available) / 100).toFixed(2).replace(/\.00$/, "") +
+            " USDC more than the " + (available / 100).toFixed(2).replace(/\.00$/, "") + " USDC available. Add verified funding, reduce the payment, or lower expenses/compensation.");
+        }
         const { id } = await api(base + "/tasks", "POST", { workerId:value("Assign to"), title:value("Task title"),
-          description:value("Task description"), allocation:cents(value("Agreed payment (USDC)")),
+          description:value("Task description"), allocation,
           clientApprovalRequired:!!screen.querySelector('[data-live-field="Client confirmation"]')?.checked });
         go("c20", project, { id });
         return "Task assigned.";

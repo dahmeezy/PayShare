@@ -1,11 +1,11 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { StrKey } from "@stellar/stellar-sdk";
-import { budgetBreakdown } from "./budget.mjs";
+import { budgetTotals } from "./budget.mjs";
 import { updateJsonFile } from "./json-file.mjs";
 import { projectError } from "./project-store.mjs";
 
-const file = path.resolve(process.env.PAYSHARE_WORKSPACE_FILE || "payshare-workspace.json");
+const workspaceFile = () => path.resolve(process.env.PAYSHARE_WORKSPACE_FILE || "payshare-workspace.json");
 const hash = value => typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
 const money = value => Number.isSafeInteger(value) && value > 0 && value <= 1_000_000_000;
 const unavailable = () => projectError("Workspace history is missing or damaged. Restore it before continuing.", 503);
@@ -13,12 +13,17 @@ const unavailable = () => projectError("Workspace history is missing or damaged.
 export const funded = project => project.funding.reduce((sum, entry) => sum + entry.amount, 0);
 export function projectBudget(project) {
   const { tasks } = project;
-  return budgetBreakdown({
+  const totals = budgetTotals({
     budget: project.budget / 100,
     contractorPay: project.compensation / 100,
     expenses: project.expenses.map(expense => ({ ...expense, amount: expense.amount / 100 })),
     workers: tasks.map(task => ({ id: task.id, allocation: task.amount / 100 })),
   }, Object.fromEntries(tasks.map(task => [task.id, task.payout])));
+  const fundedCents = funded(project);
+  // Available to allocate to a new task. Verified funding only; paid work stays in
+  // `allocated`, so completed payouts are counted once and never double-counted.
+  const available = fundedCents - totals.expenses - totals.contractor_comp - totals.allocated;
+  return { ...totals, funded: fundedCents, available: Math.max(0, available), available_raw: available };
 }
 
 function validate(state) {
@@ -58,7 +63,9 @@ function validate(state) {
     }
     try {
       const totals = projectBudget(project);
-      if (funded(project) > project.budget || (tasks.length > 0 && totals.allocated + totals.expenses + totals.contractor_comp > funded(project))) {
+      const fundedCents = funded(project);
+      if (fundedCents > project.budget || totals.worker_pool < 0 || totals.allocated > totals.worker_pool ||
+          (tasks.length > 0 && totals.allocated + totals.expenses + totals.contractor_comp > fundedCents)) {
         throw unavailable();
       }
     } catch { throw unavailable(); }
@@ -68,16 +75,18 @@ function validate(state) {
 export async function readWorkspace() {
   let state;
   try {
-    state = JSON.parse(await fs.readFile(file, "utf8"));
+    state = JSON.parse(await fs.readFile(workspaceFile(), "utf8"));
     validate(state);
   } catch { throw unavailable(); }
   return state;
 }
 
 export function updateWorkspace(update) {
-  return updateJsonFile(file, readWorkspace, update, validate);
+  return updateJsonFile(workspaceFile(), readWorkspace, update, validate);
 }
 
 export async function initializeWorkspace() {
-  await fs.writeFile(file, JSON.stringify({ version: 1, projects: [] }) + "\n", { flag: "wx", mode: 0o600 });
+  await fs.writeFile(workspaceFile(), JSON.stringify({ version: 1, projects: [] }) + "\n", { flag: "wx", mode: 0o600 });
 }
+
+

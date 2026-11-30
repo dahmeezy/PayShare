@@ -165,6 +165,35 @@ export function configureForm(screen, route, data, user, options) {
       content.append(row);
     }
     removeLayers(content, ["Deliverables", "Acceptance", "Voice", "Voice note", "Files", "Attachments", "Deliv"]);
+    // Live, backend-consistent budget preview. `totals.available` is verified
+    // funding minus expenses, compensation and existing allocations (already
+    // committed payouts counted once). Same formula the server enforces.
+    const paymentField = [...content.querySelectorAll("input[data-live-field]")].find(
+      el => el.dataset.liveField === "Agreed payment (USDC)" || el.getAttribute("aria-label") === "Agreed payment (USDC)");
+    const totals = project?.totals || {};
+    const availableBefore = Number(totals.available ?? totals.unallocated ?? 0) || 0;
+    let poolNote = content.querySelector("[data-live-pool]");
+    if (!poolNote) {
+      poolNote = document.createElement("p");
+      poolNote.className = "live-note ps-callout";
+      poolNote.dataset.livePool = "";
+      poolNote.setAttribute("role", "status");
+      ((paymentField?.closest("[data-layer=\x27Input\x27],[data-layer=\x27Field\x27]")?.parentElement) || paymentField?.parentElement || content).append(poolNote);
+    }
+    const usdc = cents => (cents / 100).toFixed(2).replace(/\.00$/, "");
+    const updatePool = () => {
+      const raw = paymentField?.value;
+      const added = raw === "" || raw === undefined ? 0 : Math.max(0, Math.round(Number(raw) * 100) || 0);
+      const left = availableBefore - added;
+      if (left >= 0) poolNote.textContent = "Unallocated after this task: " + usdc(left) + " USDC";
+      else poolNote.textContent = "This is " + usdc(-left) + " USDC more than the available balance (" + usdc(availableBefore) + " USDC).";
+      poolNote.classList.toggle("ps-error", left < 0);
+      paymentField?.setAttribute("aria-invalid", String(left < 0));
+    };
+    if (paymentField) {
+      paymentField.addEventListener("input", updatePool);
+      updatePool();
+    } else poolNote.textContent = "Available to allocate: " + usdc(availableBefore) + " USDC";
     const deadline = content.querySelector('[aria-label="Deadline"]');
     if (deadline) { deadline.value = ""; deadline.disabled = true; deadline.placeholder = "Unavailable"; }
     match(content, [["Lagos Wedding Decoration", project?.name || "Choose a project"],
@@ -333,3 +362,4 @@ export function configureProfile(screen, user, onboard) {
   if (!onboard) labelAction(action(form, /^Continue$/i), "Save profile");
   empty(form, user.email + " · Email verification unavailable.");
 }
+

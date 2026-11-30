@@ -55,3 +55,28 @@
     min-inline-size: 64rem;
   }
 }
+
+/* Budget preview + validation messaging */
+.workspace-live .live-note.ps-callout { padding: 8px 10px; border-radius: 8px; background: var(--figma-color-bg-brand-subtle-e8f5f2, #e8f5f2); color: var(--figma-color-text-brand-0f7f6c, #0f7f6c); width: 100%; max-width: 100%; }
+.workspace-live .live-note.ps-callout.ps-error { background: var(--figma-color-bg-danger-subtle-fcedec, #fcedec); color: var(--figma-color-text-danger-b03a2e, #b03a2e); }
+.workspace-live .ps-error { color: var(--figma-color-text-danger-b03a2e, #b03a2e); }
+.workspace-live [aria-invalid="true"] { border-color: var(--figma-color-status-danger-c0392b, #c0392b); }
+.workspace-live .appearance-dark .live-note.ps-callout { background: #0e3b35; color: #b8e9df; }
+.workspace-live .appearance-dark .live-note.ps-callout.ps-error { background: #49242a; color: #ffa19a; }
+
+/* Modal scrim must cover the viewport, not the authored 1440px frame, and not create overflow. */
+#screen [data-layer="Scrim"] { inset: 0; width: 100%; height: 100%; max-width: none; }
+
+/* Never let authored content force horizontal scroll on small screens. */
+#screen { overflow-x: clip; }
+#screen [data-layer="Content"] p, #screen [data-layer="Form"] p, #screen [data-layer="Modal"] p { overflow-wrap: anywhere; }
+
+#screen p.f32 { white-space: normal; }
+
+/* Keep dialogs (which render outside #screen) consistent with dark mode. */
+#screen.appearance-dark ~ dialog.demo-dialog,
+#screen.appearance-dark ~ dialog#catalog { background: #12223a; color: #f2f5f9; border-color: #24384f; }
+#screen.appearance-dark ~ dialog.demo-dialog input,
+#screen.appearance-dark ~ dialog.demo-dialog textarea { background: #0e1e31; color: #f2f5f9; border-color: #24384f; }
+#screen.appearance-dark ~ dialog.demo-dialog .demo-dialog-button + .demo-dialog-button { background: #12223a; color: #f2f5f9; border-color: #24384f; }
+#screen.appearance-dark ~ dialog#catalog input { background: #0e1e31; color: #f2f5f9; border-color: #24384f; }

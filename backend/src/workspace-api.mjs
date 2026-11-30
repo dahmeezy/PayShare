@@ -18,9 +18,15 @@ function text(value, label, max = 160) {
   if (typeof value !== "string" || !value.trim() || value.length > max) throw projectError(`Enter a valid ${label}`);
   return value.trim();
 }
+// Money is sent as integer USDC cents (e.g. 1 USDC = 100). Reject fractional
+// cents, non-numbers and out-of-range values with an actionable message.
 function amount(value, minimum = 1) {
-  if (!Number.isSafeInteger(value) || value < minimum || value > 1_000_000_000) {
-    throw projectError("Enter a valid USDC amount with up to two decimal places");
+  if (typeof value !== "number" || !Number.isFinite(value) || !Number.isSafeInteger(value) ||
+      value < minimum || value > 1_000_000_000) {
+    throw projectError(
+      "Enter a valid USDC amount with up to two decimal places" +
+      (minimum > 0 ? ` (at least ${(minimum / 100).toFixed(2).replace(/\.00$/, "")} USDC)` : "") +
+      `; received ${value === undefined ? "nothing" : JSON.stringify(value)}.`, 400);
   }
   return value;
 }
